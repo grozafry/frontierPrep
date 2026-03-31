@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frontier AI Prep — Mission Control</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #16161f;
+    --border: #1e1e2e;
+    --accent: #00ff87;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --accent4: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --track1: #00ff87;
+    --track2: #3b82f6;
+    --track3: #a855f7;
+    --track4: #f59e0b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* Ambient glow */
+  .ambient {
+    position: fixed;
+    top: -200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 400px;
+    background: radial-gradient(ellipse, rgba(0,255,135,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .nav-tab {
+    padding: 7px 18px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .nav-tab.active {
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+
+  .nav-tab:hover:not(.active) { color: var(--text); }
+
+  .week-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* VIEWS */
+  .view { display: none; padding: 40px; max-width: 1400px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  /* ========== OVERVIEW VIEW ========== */
+  .hero {
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .hero-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .hero-sub {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 600px;
+  }
+
+  /* Tracks */
+  .tracks-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .track-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .track-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--track-color, var(--accent));
+  }
+
+  .track-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--track-color, var(--accent));
+  }
+
+  .track-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--track-color);
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+  }
+
+  .track-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .track-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .track-duration {
+    margin-top: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--track-color);
+  }
+
+  /* Progress bar */
+  .progress-row {
+    margin-top: 12px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--track-color);
+    width: 0%;
+    transition: width 1s ease;
+  }
+
+  /* Phase blocks */
+  .phases-header {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .timeline {
+    position: relative;
+    animation: fadeUp 0.6s 0.25s ease both;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0; bottom: 0;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .phase-block {
+    display: flex;
+    gap: 32px;
+    padding: 0 0 32px 32px;
+    position: relative;
+  }
+
+  .phase-block::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 6px;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .phase-weeks {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    white-space: nowrap;
+    min-width: 80px;
+    padding-top: 2px;
+  }
+
+  .phase-content { flex: 1; }
+
+  .phase-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  .phase-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pill {
+    padding: 4px 12px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid;
+  }
+
+  .pill-green { background: rgba(0,255,135,0.08); border-color: rgba(0,255,135,0.3); color: var(--track1); }
+  .pill-blue { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.3); color: var(--track2); }
+  .pill-purple { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.3); color: var(--track3); }
+  .pill-amber { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); color: var(--track4); }
+
+  /* Companies */
+  .companies-section {
+    margin-top: 48px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .companies-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .company-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: pointer;
+  }
+
+  .company-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .company-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .company-focus {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .company-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .tag {
+    padding: 2px 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* ========== WEEKLY VIEW ========== */
+  .week-grid {
+    display: grid;
+    grid-template-columns: 120px 1fr 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+
+  .wg-header {
+    background: var(--surface);
+    padding: 14px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  .wg-header.track-h {
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  .wg-cell {
+    background: var(--surface);
+    padding: 14px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    vertical-align: top;
+  }
+
+  .wg-track {
+    background: var(--surface2);
+    padding: 14px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .track-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .wg-cell ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .wg-cell ul li::before {
+    content: '→ ';
+    color: var(--muted);
+  }
+
+  .wg-cell ul li { font-size: 11px; color: var(--text); }
+
+  .phase-selector {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .phase-btn {
+    padding: 8px 20px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .phase-btn.active, .phase-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,255,135,0.05);
+  }
+
+  /* ========== DAILY VIEW ========== */
+  .day-selector {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .day-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .day-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,255,135,0.05);
+  }
+
+  .day-btn:hover:not(.active) { color: var(--text); border-color: var(--surface2); }
+
+  .schedule-grid {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 0;
+  }
+
+  .time-slot {
+    padding: 0 16px 0 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    padding-top: 14px;
+    text-align: right;
+    border-right: 1px solid var(--border);
+  }
+
+  .schedule-block {
+    margin-left: 20px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    padding: 12px 16px;
+    border-left: 3px solid;
+    background: var(--surface);
+  }
+
+  .sb-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .sb-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .sb-tag {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .empty-slot { padding: 8px 0 8px 20px; }
+
+  /* ========== RESOURCES VIEW ========== */
+  .res-filter-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 32px;
+  }
+
+  .res-filter {
+    padding: 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+    background: var(--surface);
+    letter-spacing: 0.04em;
+  }
+
+  .res-filter.active, .res-filter:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(0,255,135,0.06);
+  }
+
+  .res-section {
+    margin-bottom: 48px;
+  }
+
+  .res-section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .res-section-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .res-section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .res-section-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .res-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 10px;
+  }
+
+  .res-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.2s, transform 0.15s;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .res-card:hover {
+    border-color: var(--res-color, var(--accent));
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+
+  .res-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .res-name {
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text);
+  }
+
+  .res-arrow {
+    color: var(--muted);
+    font-size: 11px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: color 0.2s;
+  }
+
+  .res-card:hover .res-arrow { color: var(--res-color, var(--accent)); }
+
+  .res-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .res-badges {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+
+  .res-badge {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .badge-free { background: rgba(0,255,135,0.1); color: var(--track1); }
+  .badge-paid { background: rgba(245,158,11,0.1); color: var(--track4); }
+  .badge-paper { background: rgba(168,85,247,0.1); color: var(--track3); }
+  .badge-book { background: rgba(59,130,246,0.1); color: var(--track2); }
+  .badge-must { background: rgba(239,68,68,0.15); color: #f87171; }
+  .badge-tool { background: rgba(20,184,166,0.1); color: #2dd4bf; }
+
+  .res-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 40px 0;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .tracks-grid { grid-template-columns: 1fr 1fr; }
+    .companies-grid { grid-template-columns: 1fr 1fr; }
+    nav { padding: 16px 20px; }
+    .view { padding: 24px 20px; }
+  }
+
+  @media (max-width: 600px) {
+    .tracks-grid { grid-template-columns: 1fr; }
+    .companies-grid { grid-template-columns: 1fr; }
+    .week-grid { grid-template-columns: 90px 1fr 1fr; }
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .note-box {
+    background: rgba(0,255,135,0.04);
+    border: 1px solid rgba(0,255,135,0.15);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .note-box strong { color: var(--accent); }
+
+  /* ========== MOBILE RESPONSIVE ========== */
+
+  /* Nav: stack on small screens */
+  @media (max-width: 640px) {
+    nav {
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .week-badge { display: none; }
+    .nav-tabs {
+      order: 2;
+      width: 100%;
+      justify-content: stretch;
+    }
+    .nav-tab {
+      flex: 1;
+      text-align: center;
+      padding: 7px 6px;
+      font-size: 11px;
+    }
+    .logo { font-size: 11px; }
+  }
+
+  /* View padding */
+  @media (max-width: 640px) {
+    .view { padding: 20px 16px; }
+  }
+
+  /* Tracks grid */
+  @media (max-width: 900px) {
+    .tracks-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 540px) {
+    .tracks-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Companies grid */
+  @media (max-width: 900px) {
+    .companies-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 540px) {
+    .companies-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Phase timeline */
+  @media (max-width: 540px) {
+    .phase-block { flex-direction: column; gap: 8px; padding-left: 24px; }
+    .phase-weeks { min-width: unset; }
+  }
+
+  /* ---- Weekly grid → stacked cards on mobile ---- */
+  .week-grid {
+    /* keep as grid on desktop, override below */
+  }
+
+  @media (max-width: 800px) {
+    /* Hide the CSS grid entirely — JS renders mobile cards instead */
+    .week-grid { display: none !important; }
+    .week-mobile-cards { display: flex; flex-direction: column; gap: 20px; }
+  }
+
+  @media (min-width: 801px) {
+    .week-mobile-cards { display: none; }
+  }
+
+  .wmc-week {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .wmc-week-header {
+    padding: 12px 16px;
+    background: var(--surface2);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .wmc-row {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .wmc-row:last-child { border-bottom: none; }
+
+  .wmc-track-label {
+    width: 80px;
+    min-width: 80px;
+    padding: 12px 10px;
+    background: var(--surface2);
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    justify-content: flex-start;
+    border-right: 1px solid var(--border);
+  }
+
+  .wmc-track-label .track-dot {
+    margin-bottom: 2px;
+  }
+
+  .wmc-cell-content {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 11px;
+  }
+
+  .wmc-cell-content ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .wmc-cell-content ul li { color: var(--text); }
+  .wmc-cell-content ul li::before { content: '→ '; color: var(--muted); }
+
+  /* ---- Schedule grid (Daily) on mobile ---- */
+  @media (max-width: 540px) {
+    .schedule-grid {
+      grid-template-columns: 60px 1fr;
+    }
+    .time-slot {
+      font-size: 9px;
+      padding-right: 10px;
+    }
+    .schedule-block {
+      margin-left: 12px;
+      padding: 10px 12px;
+    }
+    .sb-title { font-size: 12px; }
+    .sb-desc { font-size: 11px; }
+  }
+
+  /* Day selector wrapping */
+  @media (max-width: 540px) {
+    .day-selector { gap: 4px; }
+    .day-btn { padding: 6px 10px; font-size: 11px; }
+  }
+
+  /* Phase selector */
+  @media (max-width: 640px) {
+    .phase-selector { gap: 6px; }
+    .phase-btn { padding: 7px 12px; font-size: 11px; flex: 1; text-align: center; min-width: 0; }
+  }
+
+  /* Resources grid */
+  @media (max-width: 640px) {
+    .res-grid { grid-template-columns: 1fr; }
+    .res-filter-bar { gap: 4px; }
+    .res-filter { padding: 5px 10px; font-size: 10px; }
+    .res-section-desc { display: none; }
+  }
+
+  /* Hero */
+  @media (max-width: 540px) {
+    .hero { margin-bottom: 32px; }
+    .hero-sub { font-size: 13px; }
+  }
+
+  /* Note box */
+  @media (max-width: 540px) {
+    .note-box { font-size: 11px; padding: 12px 14px; }
+  }
+
+  /* ========== SYSTEM DESIGN VIEW ========== */
+  .sd-intro {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--track2);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 32px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .sd-intro strong { color: var(--text); }
+  .sd-intro .accent { color: var(--track2); font-family: 'Space Mono', monospace; font-size: 11px; }
+
+  .sd-week-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 36px 0 18px;
+  }
+  .sd-week-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 4px 12px;
+    border-radius: 99px;
+    border: 1px solid;
+    letter-spacing: 0.08em;
+  }
+  .sd-week-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .sd-week-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  @media (max-width: 540px) {
+    .sd-week-sub { display: none; }
+    .sd-week-header { flex-wrap: wrap; margin: 24px 0 14px; }
+  }
+
+  .sd-days-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 540px) {
+    .sd-days-grid { grid-template-columns: 1fr; }
+  }
+
+  .sd-day-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .sd-day-card:hover {
+    border-color: var(--card-color, var(--track2));
+    transform: translateY(-2px);
+  }
+
+  .sd-day-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sd-day-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--card-color, var(--track2));
+    background: color-mix(in srgb, var(--card-color, var(--track2)) 12%, transparent);
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .sd-day-problem {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .sd-company-tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .sd-co-tag {
+    font-size: 9px;
+    font-family: 'Space Mono', monospace;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--surface2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .sd-day-body {
+    padding: 14px 16px;
+  }
+  .sd-crux-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  .sd-crux {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .sd-concept-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .sd-concept {
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid color-mix(in srgb, var(--card-color, var(--track2)) 35%, transparent);
+    color: var(--card-color, var(--track2));
+    background: color-mix(in srgb, var(--card-color, var(--track2)) 8%, transparent);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .sd-method {
+    margin-top: 40px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sd-method-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .sd-method-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .sd-method-sub { font-size: 12px; color: var(--muted); }
+  .sd-steps {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+  }
+  @media (max-width: 600px) {
+    .sd-steps { grid-template-columns: 1fr; }
+  }
+  .sd-step {
+    padding: 20px 22px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .sd-step:nth-child(even) { border-right: none; }
+  .sd-step:nth-last-child(-n+2) { border-bottom: none; }
+  @media (max-width: 600px) {
+    .sd-step { border-right: none; }
+    .sd-step:last-child { border-bottom: none; }
+    .sd-step:nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+    .sd-step:last-child { border-bottom: none; }
+  }
+  .sd-step-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--border);
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+  .sd-step-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--track2);
+  }
+  .sd-step-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+
+<nav>
+  <div class="logo">◈ FRONTIER_PREP</div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showView('overview')">Overview</div>
+    <div class="nav-tab" onclick="showView('weekly')">Weekly</div>
+    <div class="nav-tab" onclick="showView('daily')">Daily</div>
+    <div class="nav-tab" onclick="showView('sysdesign')">System Design</div>
+    <div class="nav-tab" onclick="showView('resources')">Resources</div>
+  </div>
+  <div class="week-badge" id="currentWeek">WK 01 / 16</div>
+</nav>
+
+<!-- ====== OVERVIEW ====== -->
+<div class="view active" id="overview">
+  <div class="hero">
+    <div class="hero-label">// 6–12 MONTH ROADMAP</div>
+    <h1>Break into<br><span>Frontier AI</span></h1>
+    <p class="hero-sub">Structured prep for OpenAI, Anthropic, Cursor, DeepMind, Scale & xAI — built on your existing backend + infra strengths.</p>
+  </div>
+
+  <div class="section-label">// FOUR PARALLEL TRACKS</div>
+  <div class="tracks-grid">
+    <div class="track-card" style="--track-color: var(--track1)">
+      <div class="track-number">TRACK 01</div>
+      <div class="track-title">DS&A + Low-Level</div>
+      <div class="track-desc">Arrays, trees, graphs, DP, concurrency coding, in-memory DB design. Targeting medium-hard LeetCode fluency.</div>
+      <div class="track-duration">2–3 months</div>
+      <div class="progress-row"><div class="progress-fill" data-w="0"></div></div>
+    </div>
+    <div class="track-card" style="--track-color: var(--track2)">
+      <div class="track-number">TRACK 02</div>
+      <div class="track-title">System Design</div>
+      <div class="track-desc">AI-scale systems: LLM inference gateways, RAG platforms, incident response, observability & reliability.</div>
+      <div class="track-duration">2–3 months</div>
+      <div class="progress-row"><div class="progress-fill" data-w="0"></div></div>
+    </div>
+    <div class="track-card" style="--track-color: var(--track3)">
+      <div class="track-number">TRACK 03</div>
+      <div class="track-title">LLM/ML Fundamentals</div>
+      <div class="track-desc">Transformers, RLHF, fine-tuning, RAG engineering, eval harnesses, safety & guardrails.</div>
+      <div class="track-duration">2–3 months</div>
+      <div class="progress-row"><div class="progress-fill" data-w="0"></div></div>
+    </div>
+    <div class="track-card" style="--track-color: var(--track4)">
+      <div class="track-number">TRACK 04</div>
+      <div class="track-title">Portfolio & Signaling</div>
+      <div class="track-desc">Open-source LLM infra projects, blog posts, CV optimization, referral outreach & company-targeted prep.</div>
+      <div class="track-duration">3–6 months</div>
+      <div class="progress-row"><div class="progress-fill" data-w="0"></div></div>
+    </div>
+  </div>
+
+  <div class="phases-header">16-Week Execution Plan</div>
+
+  <div class="timeline">
+    <div class="phase-block">
+      <div class="phase-weeks">WK 1–4</div>
+      <div class="phase-content">
+        <div class="phase-title">Phase 1 — Foundation</div>
+        <div class="phase-items">
+          <span class="pill pill-green">2 LC problems/day (mediums)</span>
+          <span class="pill pill-green">Stateful design Qs (weekend)</span>
+          <span class="pill pill-blue">DDIA Ch. 1–3</span>
+          <span class="pill pill-blue">URL shortener + API gateway design</span>
+          <span class="pill pill-purple">Attention is All You Need</span>
+          <span class="pill pill-purple">GPT technical report</span>
+          <span class="pill pill-amber">Start LLM gateway project</span>
+          <span class="pill pill-amber">4 STAR stories drafted</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-block">
+      <div class="phase-weeks">WK 5–8</div>
+      <div class="phase-content">
+        <div class="phase-title">Phase 2 — Depth</div>
+        <div class="phase-items">
+          <span class="pill pill-green">Graphs, DP, concurrency coding</span>
+          <span class="pill pill-green">1 mock interview/week</span>
+          <span class="pill pill-blue">LLM inference service design</span>
+          <span class="pill pill-blue">RAG search service design</span>
+          <span class="pill pill-blue">2 mock system design sessions</span>
+          <span class="pill pill-purple">Constitutional AI paper</span>
+          <span class="pill pill-purple">LoRA paper</span>
+          <span class="pill pill-purple">RAG system with pgvector</span>
+          <span class="pill pill-amber">Quotas/rate-limits in gateway</span>
+          <span class="pill pill-amber">First blog post</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-block">
+      <div class="phase-weeks">WK 9–12</div>
+      <div class="phase-content">
+        <div class="phase-title">Phase 3 — Specialization</div>
+        <div class="phase-items">
+          <span class="pill pill-green">In-memory systems: KV-store, caches</span>
+          <span class="pill pill-green">Transactional coding problems</span>
+          <span class="pill pill-blue">Incident response simulation</span>
+          <span class="pill pill-blue">Anthropic-style latency spike drill</span>
+          <span class="pill pill-purple">Eval harness for LLM gateway</span>
+          <span class="pill pill-purple">RAG evaluation (nDCG, recall@k)</span>
+          <span class="pill pill-amber">Open-source gateway or RAG</span>
+          <span class="pill pill-amber">Clean docs & tests</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-block">
+      <div class="phase-weeks">WK 13–16</div>
+      <div class="phase-content">
+        <div class="phase-title">Phase 4 — Execution</div>
+        <div class="phase-items">
+          <span class="pill pill-green">2 coding mocks per company</span>
+          <span class="pill pill-blue">2 design mocks per company</span>
+          <span class="pill pill-blue">1 behavioral mock per company</span>
+          <span class="pill pill-purple">AI risk & mission answers</span>
+          <span class="pill pill-amber">Cursor day simulation</span>
+          <span class="pill pill-amber">CV tailored per role archetype</span>
+          <span class="pill pill-amber">Referral outreach begins</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="companies-section">
+    <div class="section-label">// TARGET COMPANIES</div>
+    <h2>Interview Breakdown</h2>
+    <div class="companies-grid">
+      <div class="company-card">
+        <div class="company-name">Anthropic</div>
+        <div class="company-focus">SWE Applied / Infra — Primary Target</div>
+        <div class="company-tags">
+          <span class="tag">multi-level coding</span>
+          <span class="tag">LLM routing</span>
+          <span class="tag">incident response</span>
+          <span class="tag">AI risk values</span>
+          <span class="tag">in-memory DB</span>
+        </div>
+      </div>
+      <div class="company-card">
+        <div class="company-name">Scale AI</div>
+        <div class="company-focus">Senior Backend — Frontier Data</div>
+        <div class="company-tags">
+          <span class="tag">HackerRank screen</span>
+          <span class="tag">ML pipelines</span>
+          <span class="tag">practical coding</span>
+          <span class="tag">distributed systems</span>
+        </div>
+      </div>
+      <div class="company-card">
+        <div class="company-name">OpenAI</div>
+        <div class="company-focus">SWE Infra / Applied</div>
+        <div class="company-tags">
+          <span class="tag">60-min coding</span>
+          <span class="tag">avg difficulty</span>
+          <span class="tag">mission alignment</span>
+          <span class="tag">multi-region design</span>
+        </div>
+      </div>
+      <div class="company-card">
+        <div class="company-name">Cursor (Anysphere)</div>
+        <div class="company-focus">SWE — Highly Autonomous</div>
+        <div class="company-tags">
+          <span class="tag">real codebase</span>
+          <span class="tag">8-hr onsite project</span>
+          <span class="tag">AI tools allowed</span>
+          <span class="tag">6-day weeks</span>
+        </div>
+      </div>
+      <div class="company-card">
+        <div class="company-name">xAI</div>
+        <div class="company-focus">SWE — First Principles</div>
+        <div class="company-tags">
+          <span class="tag">in-memory DB</span>
+          <span class="tag">cache systems</span>
+          <span class="tag">ML basics</span>
+          <span class="tag">SHAP/LIME</span>
+        </div>
+      </div>
+      <div class="company-card">
+        <div class="company-name">Google / DeepMind</div>
+        <div class="company-focus">SWE ML Infra</div>
+        <div class="company-tags">
+          <span class="tag">150+ mediums</span>
+          <span class="tag">L4+ design</span>
+          <span class="tag">ML fundamentals</span>
+          <span class="tag">4–6 weeks process</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== WEEKLY VIEW ====== -->
+<div class="view" id="weekly">
+  <div class="section-label">// WEEK BY WEEK BREAKDOWN</div>
+  <h2>Weekly Schedule</h2>
+  <p style="color:var(--muted); font-size:13px; margin: 8px 0 24px">Each week blends all 4 tracks. Click a phase to see that block's plan.</p>
+
+  <div class="note-box">
+    <strong>Strategy:</strong> Mix activities every day to stay fresh. DS&A in the morning (peak focus), design at midday, LLM reading at night. Never more than 90 min on the same thing.
+  </div>
+
+  <div class="phase-selector">
+    <button class="phase-btn active" onclick="showPhase(1)">Phase 1 — WK 1–4</button>
+    <button class="phase-btn" onclick="showPhase(2)">Phase 2 — WK 5–8</button>
+    <button class="phase-btn" onclick="showPhase(3)">Phase 3 — WK 9–12</button>
+    <button class="phase-btn" onclick="showPhase(4)">Phase 4 — WK 13–16</button>
+  </div>
+
+  <div id="weeklyContent"></div>
+</div>
+
+<!-- ====== DAILY VIEW ====== -->
+<div class="view" id="daily">
+  <div class="section-label">// SAMPLE DAY SCHEDULES</div>
+  <h2>Day-by-Day Plan</h2>
+  <p style="color:var(--muted); font-size:13px; margin: 8px 0 24px">Each day is different — varied activities to keep momentum. Assumes ~3 hrs/day on a workday, more on weekends.</p>
+
+  <div class="day-selector">
+    <button class="day-btn active" onclick="showDay(0)">Monday</button>
+    <button class="day-btn" onclick="showDay(1)">Tuesday</button>
+    <button class="day-btn" onclick="showDay(2)">Wednesday</button>
+    <button class="day-btn" onclick="showDay(3)">Thursday</button>
+    <button class="day-btn" onclick="showDay(4)">Friday</button>
+    <button class="day-btn" onclick="showDay(5)">Saturday</button>
+    <button class="day-btn" onclick="showDay(6)">Sunday</button>
+  </div>
+
+  <div id="dailyContent"></div>
+</div>
+
+<!-- SYSTEM DESIGN VIEW -->
+<div class="view" id="sysdesign">
+  <div class="section-label">// PROBLEM-FIRST APPROACH</div>
+  <h2>14-Day System Design Sprint</h2>
+  <p style="color:var(--muted);font-size:13px;margin:8px 0 24px">Problem-first, theory on demand. Modelled on HelloInterview. 2 weeks, 14 problems, zero passive reading.</p>
+
+  <div class="sd-intro">
+    <span class="accent">// THE METHOD</span><br><br>
+    Instead of reading theory upfront, you <strong>start with the problem</strong>. Theory is only researched when you hit a wall in that specific design. Every concept you learn this way gets retained — because you felt the pain of not knowing it first.<br><br>
+    <strong>Week 1</strong> covers Product Architecture (Meta & Amazon style) — high-concurrency, data modelling, user-facing systems.<br>
+    <strong>Week 2</strong> shifts to Infrastructure & AI Frontier (Google, OpenAI, Cursor) — distributed systems, consistency, and heavy compute orchestration.
+  </div>
+
+  <!-- WEEK 1 -->
+  <div class="sd-week-header">
+    <span class="sd-week-badge" style="border-color:rgba(59,130,246,0.4);color:var(--track2)">WEEK 1</span>
+    <div class="sd-week-title">Product Architecture</div>
+    <div class="sd-week-sub">Meta · Amazon · High-concurrency · Data modelling</div>
+  </div>
+
+  <div class="sd-days-grid" id="week1cards"></div>
+
+  <!-- WEEK 2 -->
+  <div class="sd-week-header">
+    <span class="sd-week-badge" style="border-color:rgba(168,85,247,0.4);color:var(--track3)">WEEK 2</span>
+    <div class="sd-week-title">Infrastructure & AI Frontier</div>
+    <div class="sd-week-sub">Google · OpenAI · Cursor · Distributed systems · Compute</div>
+  </div>
+
+  <div class="sd-days-grid" id="week2cards"></div>
+
+  <!-- METHOD -->
+  <div class="sd-method">
+    <div class="sd-method-header">
+      <div class="sd-method-title">How to "Problem-First" Effectively</div>
+      <div class="sd-method-sub">Follow this loop for every single day. Don't skip steps.</div>
+    </div>
+    <div class="sd-steps">
+      <div class="sd-step">
+        <div class="sd-step-num">01</div>
+        <div class="sd-step-title">The Blank Canvas — 30 min</div>
+        <div class="sd-step-desc">Open Excalidraw. Design the system from scratch using only the problem name. No googling. No notes. Just draw boxes and arrows and see where you get stuck.</div>
+      </div>
+      <div class="sd-step">
+        <div class="sd-step-num">02</div>
+        <div class="sd-step-title">The "Wall" Moment</div>
+        <div class="sd-step-desc">The instant you can't answer a specific sub-problem — "how do I search for nearby drivers?" or "how do two people not buy the same seat?" — stop. That gap is your study target.</div>
+      </div>
+      <div class="sd-step">
+        <div class="sd-step-num">03</div>
+        <div class="sd-step-title">Parallel Study</div>
+        <div class="sd-step-desc">Go to HelloInterview Core Concepts or Key Technologies and read only the relevant piece. Geospatial indexing. Consistent hashing. CRDTs. One concept at a time, pulled by real need.</div>
+      </div>
+      <div class="sd-step">
+        <div class="sd-step-num">04</div>
+        <div class="sd-step-title">The Feedback Loop</div>
+        <div class="sd-step-desc">Read the HelloInterview Deep Dive for that specific problem. See what a Staff-level engineer would have designed differently. Close the gap. Update your diagram.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RESOURCES VIEW -->
+<div class="view" id="resources">
+  <div class="section-label">// COMPLETE RESOURCE LIBRARY</div>
+  <h2>All Resources</h2>
+  <p style="color:var(--muted);font-size:13px;margin:8px 0 28px">Every book, paper, tool, and link from the plan — plus extras. Filter by category. <span style="color:var(--accent)">65 total resources.</span></p>
+  <div class="res-filter-bar">
+    <button class="res-filter active" data-sec="all" onclick="filterRes('all')">ALL</button>
+    <button class="res-filter" data-sec="dsa" onclick="filterRes('dsa')">⚡ DS&A</button>
+    <button class="res-filter" data-sec="design" onclick="filterRes('design')">🏗 System Design</button>
+    <button class="res-filter" data-sec="llm" onclick="filterRes('llm')">🧠 LLM / ML</button>
+    <button class="res-filter" data-sec="mock" onclick="filterRes('mock')">🎯 Mock Interviews</button>
+    <button class="res-filter" data-sec="company" onclick="filterRes('company')">🏢 Company Intel</button>
+    <button class="res-filter" data-sec="tools" onclick="filterRes('tools')">🛠 Tools</button>
+    <button class="res-filter" data-sec="behavioral" onclick="filterRes('behavioral')">💬 Behavioral</button>
+  </div>
+  <div id="resourcesContent"></div>
+</div>
+
+<script>
+// --- NAV ---
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'weekly') renderWeekly(1);
+  if (id === 'daily') renderDaily(0);
+  if (id === 'sysdesign') renderSysDesign();
+  if (id === 'resources') { renderResources('all'); document.querySelectorAll('.res-filter').forEach(b => b.classList.toggle('active', b.dataset.sec === 'all')); }
+}
+
+// Animate progress bars on load
+setTimeout(() => {
+  document.querySelectorAll('.progress-fill').forEach(el => {
+    el.style.width = '0%';
+  });
+}, 400);
+
+// --- WEEKLY DATA ---
+const phases = {
+  1: {
+    title: 'Phase 1 — Foundation (Weeks 1–4)',
+    weeks: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+    rows: [
+      {
+        track: 'DS&A', color: 'var(--track1)',
+        cells: [
+          ['Arrays & hashing (20 problems)', 'Strings & two-pointer patterns', 'Sliding window + practice'],
+          ['Trees: DFS, BFS, level order', 'Binary search problems', 'Linked lists & stack/queue'],
+          ['Graphs: BFS/DFS traversal', 'Shortest paths (Dijkstra)', 'Topological sort'],
+          ['Heaps & priority queues', 'In-memory LRU Cache (implement)', 'Review weak spots'],
+        ]
+      },
+      {
+        track: 'System Design', color: 'var(--track2)',
+        cells: [
+          ['Read DDIA Ch. 1–2 (reliability, scalability)'],
+          ['DDIA Ch. 3 (storage engines). Design: URL shortener'],
+          ['Design: Generic API gateway. DDIA Ch. 4'],
+          ['Design: Crawling pipeline (your own exp). Mock design session'],
+        ]
+      },
+      {
+        track: 'LLM / ML', color: 'var(--track3)',
+        cells: [
+          ['Read "Attention is All You Need" — annotate transformer blocks'],
+          ['GPT-3 technical report — focus on scaling & training setup'],
+          ['Start OpenAI API + local model comparison playground'],
+          ['GPT-4 report. Begin Anthropic blog reading'],
+        ]
+      },
+      {
+        track: 'Portfolio', color: 'var(--track4)',
+        cells: [
+          ['Scaffold LLM gateway: FastAPI + OpenAI + Anthropic backends'],
+          ['Add JWT auth, basic rate limiting'],
+          ['Per-tenant request logging & latency tracking'],
+          ['Draft 4 STAR stories (scale, incident, ambiguity, safety)'],
+        ]
+      },
+    ]
+  },
+  2: {
+    title: 'Phase 2 — Depth (Weeks 5–8)',
+    weeks: ['Week 5', 'Week 6', 'Week 7', 'Week 8'],
+    rows: [
+      {
+        track: 'DS&A', color: 'var(--track1)',
+        cells: [
+          ['DP: 1D, Fibonacci-family, coins problem'],
+          ['DP: 2D, longest common subsequence, grids'],
+          ['Concurrency: producer-consumer, readers-writers in Python'],
+          ['In-memory KV store with TTL — implement from scratch'],
+        ]
+      },
+      {
+        track: 'System Design', color: 'var(--track2)',
+        cells: [
+          ['Design: LLM inference gateway (routing, batching, circuit breakers)'],
+          ['Design: RAG search service (indexing, retrieval, re-ranking)'],
+          ['Design: Notification & real-time recommendation system'],
+          ['Mock system design interviews x2 (HelloInterview/peer)'],
+        ]
+      },
+      {
+        track: 'LLM / ML', color: 'var(--track3)',
+        cells: [
+          ['Constitutional AI paper + RLHF summary'],
+          ['LoRA fine-tuning paper — understand parameter-efficient tuning'],
+          ['Implement RAG with pgvector: ingest + retrieval + generation'],
+          ['Evaluate RAG with recall@k, basic human feedback loop'],
+        ]
+      },
+      {
+        track: 'Portfolio', color: 'var(--track4)',
+        cells: [
+          ['Add budget/quota enforcement per tenant to gateway'],
+          ['Build eval dashboard (tokens, latency, error codes) — minimal UI'],
+          ['Write Blog Post 1: "Crawling 10M+ pages for AI products"'],
+          ['First mock coding interview (interviewing.io)'],
+        ]
+      },
+    ]
+  },
+  3: {
+    title: 'Phase 3 — Specialization (Weeks 9–12)',
+    weeks: ['Week 9', 'Week 10', 'Week 11', 'Week 12'],
+    rows: [
+      {
+        track: 'DS&A', color: 'var(--track1)',
+        cells: [
+          ['In-memory DB with transactions (Anthropic-style)'],
+          ['Thread-safe queue + rate limiter implementation'],
+          ['LFU Cache + "Design Twitter" stateful problem'],
+          ['Timed mock: 2 hard problems in 60 min. Repeat x2'],
+        ]
+      },
+      {
+        track: 'System Design', color: 'var(--track2)',
+        cells: [
+          ['Incident response simulation: diagnose p95→p2000 latency spike'],
+          ['Design: Observability stack for LLM product (metrics, traces, alerts)'],
+          ['Design: Eval pipeline + A/B test framework for LLM'],
+          ['Mock incident round + debrief with peer'],
+        ]
+      },
+      {
+        track: 'LLM / ML', color: 'var(--track3)',
+        cells: [
+          ['Build eval harness: prompt runner + model-as-judge scoring'],
+          ['Add safety layer to gateway (prompt guard + model classifier)'],
+          ['Study GPU basics: batch sizing, memory, throughput vs latency'],
+          ['Read about vector index types: HNSW vs IVF. Test in pgvector'],
+        ]
+      },
+      {
+        track: 'Portfolio', color: 'var(--track4)',
+        cells: [
+          ['Open-source LLM gateway or RAG on GitHub'],
+          ['Clean README, tests, architecture diagram'],
+          ['Write Blog Post 2: "Building a low-latency LLM inference gateway on EKS"'],
+          ['Refine AI risk narratives for Anthropic/OpenAI/xAI values rounds'],
+        ]
+      },
+    ]
+  },
+  4: {
+    title: 'Phase 4 — Execution (Weeks 13–16)',
+    weeks: ['Week 13', 'Week 14', 'Week 15', 'Week 16'],
+    rows: [
+      {
+        track: 'DS&A', color: 'var(--track1)',
+        cells: [
+          ['Anthropic target: 2 coding mocks (stateful + concurrency focus)'],
+          ['OpenAI target: 2 coding mocks (medium LeetCode, speed)'],
+          ['Scale AI target: HackerRank-style mocks x2'],
+          ['Final review: weak pattern drilling, timed solo sessions'],
+        ]
+      },
+      {
+        track: 'System Design', color: 'var(--track2)',
+        cells: [
+          ['Anthropic: LLM tool orchestration design + incident mock'],
+          ['OpenAI: Feature store + A/B eval platform design'],
+          ['Scale AI: ML pipeline + annotation tool design'],
+          ['xAI: In-memory DB + microservices + first-principles drill'],
+        ]
+      },
+      {
+        track: 'LLM / ML', color: 'var(--track3)',
+        cells: [
+          ['Finalize and polish AI risk talking points (2–3 views)'],
+          ['Anthropic behavioral prep: safety vs speed STAR story'],
+          ['xAI: Study SHAP/LIME explainability — 2hr deep dive'],
+          ['Cursor: Simulate 8-hr "build in unfamiliar repo" day'],
+        ]
+      },
+      {
+        track: 'Portfolio', color: 'var(--track4)',
+        cells: [
+          ['Tailor CV for Anthropic + Scale AI roles'],
+          ['Tailor CV for OpenAI + xAI roles'],
+          ['Reach out for referrals (LinkedIn + GitHub project as opener)'],
+          ['Submit applications. Blog Post 3 draft: RAG evaluation'],
+        ]
+      },
+    ]
+  }
+};
+
+function renderWeekly(phase) {
+  const p = phases[phase];
+  const heading = `<div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:16px;color:var(--accent)">${p.title}</div>`;
+
+  // Desktop grid
+  let grid = `<div class="week-grid">`;
+  grid += `<div class="wg-header track-h">TRACK</div>`;
+  p.weeks.forEach(w => grid += `<div class="wg-header track-h">${w}</div>`);
+  p.rows.forEach(row => {
+    grid += `<div class="wg-track"><div class="track-dot" style="background:${row.color}"></div>${row.track}</div>`;
+    row.cells.forEach(cell => {
+      grid += `<div class="wg-cell"><ul>`;
+      (Array.isArray(cell) ? cell : [cell]).forEach(item => { grid += `<li>${item}</li>`; });
+      grid += `</ul></div>`;
+    });
+  });
+  grid += `</div>`;
+
+  // Mobile stacked cards (one card per week)
+  let mobile = `<div class="week-mobile-cards">`;
+  p.weeks.forEach((week, wi) => {
+    mobile += `<div class="wmc-week"><div class="wmc-week-header">${week}</div>`;
+    p.rows.forEach(row => {
+      const cell = Array.isArray(row.cells[wi]) ? row.cells[wi] : [row.cells[wi]];
+      mobile += `<div class="wmc-row">
+        <div class="wmc-track-label"><div class="track-dot" style="background:${row.color}"></div>${row.track}</div>
+        <div class="wmc-cell-content"><ul>${cell.map(i => `<li>${i}</li>`).join('')}</ul></div>
+      </div>`;
+    });
+    mobile += `</div>`;
+  });
+  mobile += `</div>`;
+
+  document.getElementById('weeklyContent').innerHTML = heading + grid + mobile;
+}
+
+function showPhase(n) {
+  document.querySelectorAll('.phase-btn').forEach((b,i) => b.classList.toggle('active', i===n-1));
+  renderWeekly(n);
+}
+
+// --- DAILY DATA ---
+const days = [
+  {
+    name: 'Monday',
+    label: 'Heavy DS&A day — fresh start to the week',
+    blocks: [
+      { time: '7:00 AM', duration: 60, title: 'DS&A Problem Set', desc: '1 medium warmup (arrays/hashing), 1 medium/hard timed (30–35 min each). Write clean solutions.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '12:30 PM', duration: 45, title: 'System Design Reading', desc: 'DDIA or AI-specific blog (Anthropic/OpenAI engineering). Annotate key ideas.', color: 'var(--track2)', tag: 'Design' },
+      { time: '8:00 PM', duration: 45, title: 'LLM Paper / Reading', desc: 'Read one paper or technical blog. Focus on understanding, not speed.', color: 'var(--track3)', tag: 'LLM/ML' },
+      { time: '8:50 PM', duration: 20, title: 'Gateway Project', desc: '20-min coding sprint: add one small feature or fix to LLM gateway.', color: 'var(--track4)', tag: 'Portfolio' },
+    ]
+  },
+  {
+    name: 'Tuesday',
+    label: 'System Design focus — mid-week deep dive',
+    blocks: [
+      { time: '7:00 AM', duration: 45, title: 'DS&A: 1 Medium Problem', desc: 'Warmup only. Don\'t grind — stay sharp without burning out.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '12:30 PM', duration: 60, title: 'System Design Session', desc: 'Pick one canonical design (LLM inference gateway, RAG platform, observability stack). Whiteboard for 45 min, write up key trade-offs.', color: 'var(--track2)', tag: 'Design' },
+      { time: '8:00 PM', duration: 50, title: 'Implement Gateway Feature', desc: 'Add per-tenant quota, logging dashboard, or router logic. Real coding on your portfolio project.', color: 'var(--track4)', tag: 'Portfolio' },
+    ]
+  },
+  {
+    name: 'Wednesday',
+    label: 'Concurrency & Low-level — often underrated',
+    blocks: [
+      { time: '7:00 AM', duration: 60, title: 'DS&A: Concurrency / In-Memory', desc: 'LRU cache, producer-consumer, thread-safe queue, in-memory KV. These are Anthropic/xAI specific. Implement from scratch.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '12:30 PM', duration: 30, title: 'STAR Story Refinement', desc: 'Edit one behavioral story. Read it aloud. Tighten to 2 min.', color: 'var(--track4)', tag: 'Behavioral' },
+      { time: '8:00 PM', duration: 45, title: 'LLM/ML Lab', desc: 'Hands-on: test embeddings, run RAG pipeline, experiment with chunking strategies or vector index configs.', color: 'var(--track3)', tag: 'LLM/ML' },
+    ]
+  },
+  {
+    name: 'Thursday',
+    label: 'Mock + Reflection — simulate real interview conditions',
+    blocks: [
+      { time: '7:00 AM', duration: 30, title: 'DS&A: Review + 1 problem', desc: 'Review yesterday\'s weaker solution. Do one medium problem cold.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '12:30 PM', duration: 60, title: 'Mock Interview (Coding or Design)', desc: 'Use interviewing.io or peer. Alternate weeks: coding vs design mock. Debrief afterward — write 3 things to improve.', color: 'var(--track2)', tag: 'Mock' },
+      { time: '8:00 PM', duration: 40, title: 'Blog / Writing', desc: 'Write or edit a section of your technical blog post. 30 min is enough progress.', color: 'var(--track4)', tag: 'Portfolio' },
+    ]
+  },
+  {
+    name: 'Friday',
+    label: 'Light but consistent — end the week well',
+    blocks: [
+      { time: '7:00 AM', duration: 45, title: 'DS&A: 1 Problem (graph or DP)', desc: 'Rotate topic from this week\'s weaker area. Timed 35 min.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '12:30 PM', duration: 30, title: 'Company Research', desc: 'Read one Anthropic/OpenAI/Scale engineering blog. Note anything relevant to design or interview prep.', color: 'var(--track3)', tag: 'Research' },
+      { time: '8:00 PM', duration: 30, title: 'Weekly Review', desc: 'Track problems solved, designs done, pages read. Plan next week\'s focus areas. Keep a running log.', color: 'var(--track4)', tag: 'Review' },
+    ]
+  },
+  {
+    name: 'Saturday',
+    label: 'Long session day — deep work',
+    blocks: [
+      { time: '9:00 AM', duration: 90, title: 'Stacked DS&A Session', desc: 'Pick one medium problem → solve it → then extend it: add concurrency constraints, scaling needs, or extra features. Simulates Anthropic\'s multi-level coding format.', color: 'var(--track1)', tag: 'DS&A' },
+      { time: '11:00 AM', duration: 90, title: 'Full System Design', desc: 'Pick one design from list (LLM inference, RAG, eval pipeline). Do it end-to-end: components, scale story, failure modes, AI-specific concerns. Write it up.', color: 'var(--track2)', tag: 'Design' },
+      { time: '2:00 PM', duration: 120, title: 'Portfolio Deep Work', desc: 'Serious coding session on your LLM gateway or RAG project. Aim for a meaningful feature or milestone.', color: 'var(--track4)', tag: 'Portfolio' },
+      { time: '4:30 PM', duration: 60, title: 'ML Paper + Notes', desc: 'Read a paper or technical report with full focus. Summarize key takeaways in your own words.', color: 'var(--track3)', tag: 'LLM/ML' },
+    ]
+  },
+  {
+    name: 'Sunday',
+    label: 'Consolidate + light prep — protect recovery',
+    blocks: [
+      { time: '10:00 AM', duration: 60, title: 'Codebase Exploration (Cursor prep)', desc: 'Pick an open-source repo you don\'t know. Spend 60 min: read README → trace entry points → identify one thing to improve.', color: 'var(--track4)', tag: 'Cursor Prep' },
+      { time: '11:30 AM', duration: 45, title: 'Behavioral / AI Values', desc: 'Rehearse 1–2 STAR stories aloud. Refine your AI risk narrative. Write out your "Why Anthropic vs OpenAI" answer.', color: 'var(--track4)', tag: 'Behavioral' },
+      { time: '3:00 PM', duration: 45, title: 'Optional: DS&A review', desc: 'If energy allows — revisit this week\'s unsolved problems. Otherwise, genuinely rest.', color: 'var(--track1)', tag: 'DS&A' },
+    ]
+  }
+];
+
+function renderDaily(idx) {
+  const d = days[idx];
+  let html = `<div style="margin-bottom:20px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
+    <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:4px">${d.name}</div>
+    <div style="font-size:12px;color:var(--muted)">${d.label}</div>
+  </div>`;
+
+  html += `<div class="schedule-grid">`;
+  d.blocks.forEach(b => {
+    html += `<div class="time-slot">${b.time}</div>`;
+    html += `<div>
+      <div class="schedule-block" style="border-color:${b.color}">
+        <div class="sb-title">${b.title}</div>
+        <div class="sb-desc">${b.desc}</div>
+        <span class="sb-tag" style="background:${b.color}18;color:${b.color}">${b.tag} · ${b.duration} min</span>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  document.getElementById('dailyContent').innerHTML = html;
+}
+
+function showDay(idx) {
+  document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+  renderDaily(idx);
+}
+
+// Init
+renderWeekly(1);
+renderDaily(0);
+
+// ---- RESOURCES ----
+const allResources = [
+  // DS&A
+  { section: 'dsa', name: 'NeetCode 150', url: 'https://neetcode.io/practice', desc: 'Curated 150 problems covering every major pattern. Start here — do mediums first, then hards.', badges: ['free','must'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'LeetCode Top 100 Liked', url: 'https://leetcode.com/problemset/?listId=top-100-liked-questions', desc: 'Variation complement to NeetCode 150. Good for seeing different phrasings of the same patterns.', badges: ['free'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'NeetCode Roadmap', url: 'https://neetcode.io/roadmap', desc: 'Visual roadmap of DS&A topics with problem links. Useful for tracking coverage systematically.', badges: ['free'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'LeetCode — Design Problems List', url: 'https://leetcode.com/tag/design/', desc: 'In-memory DB, LRU/LFU cache, Design Twitter — critical for Anthropic/xAI style interviews.', badges: ['free','must'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'The Little Book of Semaphores', url: 'https://greenteapress.com/wp/semaphores/', desc: 'Concurrency primitives, producer-consumer, readers-writers with clean exercises. Free PDF.', badges: ['free','book'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'interviewing.io', url: 'https://interviewing.io/', desc: 'Anonymous mock interviews with FAANG engineers. Best for replicating real pressure. Do 5–10 mocks.', badges: ['paid','must'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'HelloInterview', url: 'https://www.hellointerview.com/', desc: 'Mock coding + system design interviews. Good for system design mocks specifically.', badges: ['paid'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'Blind 75', url: 'https://leetcode.com/discuss/general-discussion/460599/blind-75-leetcode-questions', desc: 'The original curated 75-problem list. Useful cross-reference if you want a tighter initial set.', badges: ['free'], color: 'var(--track1)' },
+  { section: 'dsa', name: 'Grind 169', url: 'https://www.techinterviewhandbook.org/grind75/', desc: 'Updated Blind 75 with time-boxed study plans. Good for structured daily targets.', badges: ['free'], color: 'var(--track1)' },
+
+  // System Design
+  { section: 'design', name: 'Designing Data-Intensive Applications (DDIA)', url: 'https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/', desc: 'THE book. Read cover-to-cover. Chapters on replication, partitioning, consistency, and distributed transactions are interview gold.', badges: ['paid','book','must'], color: 'var(--track2)' },
+  { section: 'design', name: 'System Design Primer (GitHub)', url: 'https://github.com/donnemartin/system-design-primer', desc: 'Massive open-source reference covering all canonical system design topics with diagrams and trade-offs.', badges: ['free','must'], color: 'var(--track2)' },
+  { section: 'design', name: 'Grokking System Design Interview', url: 'https://www.educative.io/courses/grokking-the-system-design-interview', desc: 'Structured walkthrough of 20+ designs with clear component breakdowns. Paid but very efficient.', badges: ['paid'], color: 'var(--track2)' },
+  { section: 'design', name: 'Grokking Modern System Design', url: 'https://www.educative.io/courses/grokking-modern-system-design-interview-for-engineers-managers', desc: 'More modern follow-up with updated architectures. Better for ML/AI-adjacent system designs.', badges: ['paid'], color: 'var(--track2)' },
+  { section: 'design', name: 'Anthropic Engineering Blog', url: 'https://www.anthropic.com/research', desc: 'Essential reading for Anthropic interviews. Study how they think about safety, inference, and systems.', badges: ['free','must'], color: 'var(--track2)' },
+  { section: 'design', name: 'OpenAI Engineering Blog', url: 'https://openai.com/blog', desc: 'Read posts on scaling, deployment, and infrastructure. Crucial context for OpenAI system design rounds.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'Scale AI Engineering Blog', url: 'https://scale.com/blog', desc: 'Covers ML data pipelines, annotation infra, and evaluation systems — directly maps to Scale AI interviews.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'Pinecone Learning Center', url: 'https://www.pinecone.io/learn/', desc: 'Deep dives on vector search, HNSW, IVF, ANN algorithms, and RAG architecture. You already know Pinecone — now explain it.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'Weaviate Docs & Blog', url: 'https://weaviate.io/blog', desc: 'Vector DB architecture and RAG patterns. Great for understanding multi-vector and hybrid search trade-offs.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'Milvus Architecture Docs', url: 'https://milvus.io/docs/architecture_overview.md', desc: 'Deep-dive into how a production vector DB is built. Good for explaining Zilliz/Milvus in interviews.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'ByteByteGo Newsletter + YouTube', url: 'https://bytebytego.com/', desc: 'Visual system design explanations. Great for quickly grasping architectural patterns via diagrams.', badges: ['free'], color: 'var(--track2)' },
+  { section: 'design', name: 'Martin Fowler — Patterns of Enterprise Architecture', url: 'https://martinfowler.com/eaaCatalog/', desc: 'Online catalog of architectural patterns. Useful for vocabulary and explaining design decisions.', badges: ['free'], color: 'var(--track2)' },
+
+  // LLM / ML
+  { section: 'llm', name: 'Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762', desc: 'The transformer paper. Read with annotations. Understand multi-head attention, positional encoding, and why this replaced RNNs.', badges: ['free','paper','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'GPT-3 Technical Report', url: 'https://arxiv.org/abs/2005.14165', desc: 'Scaling laws, few-shot prompting, in-context learning. Foundation for understanding modern LLM capabilities.', badges: ['free','paper','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'GPT-4 Technical Report', url: 'https://arxiv.org/abs/2303.08774', desc: 'Training process and evaluation. Understand how capability evaluations are structured for frontier models.', badges: ['free','paper'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Constitutional AI (Anthropic)', url: 'https://arxiv.org/abs/2212.08073', desc: 'Anthropic\'s core safety paper. MUST read before any Anthropic interview. Understand RLHF + CAI pipeline deeply.', badges: ['free','paper','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'RLHF — Learning to Summarize', url: 'https://arxiv.org/abs/2009.01325', desc: 'OpenAI\'s key RLHF paper. Understand how human feedback shapes LLM behavior — critical for safety discussions.', badges: ['free','paper'], color: 'var(--track3)' },
+  { section: 'llm', name: 'LoRA: Low-Rank Adaptation', url: 'https://arxiv.org/abs/2106.09685', desc: 'Parameter-efficient fine-tuning. Know how adapters work and why they\'re preferred over full fine-tuning at scale.', badges: ['free','paper'], color: 'var(--track3)' },
+  { section: 'llm', name: 'RAG — Retrieval Augmented Generation', url: 'https://arxiv.org/abs/2005.11401', desc: 'Original RAG paper. Understand the retriever-generator architecture before building your own RAG system.', badges: ['free','paper','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Andrej Karpathy — Let\'s build GPT', url: 'https://www.youtube.com/watch?v=kCc8FmEb1nY', desc: 'Build a GPT from scratch in code. Best way to internalize transformers before whiteboard discussions.', badges: ['free','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Andrej Karpathy — Neural Networks: Zero to Hero', url: 'https://karpathy.ai/zero-to-hero.html', desc: 'Full course from backprop to GPT. Go deep on the parts that matter for infra: tokenization, batching, inference.', badges: ['free'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Hugging Face — NLP Course', url: 'https://huggingface.co/learn/nlp-course', desc: 'Practical transformer usage, tokenizers, fine-tuning. Good hands-on companion to the theory papers.', badges: ['free'], color: 'var(--track3)' },
+  { section: 'llm', name: 'LLM Visualization (bbycroft)', url: 'https://bbycroft.net/llm', desc: 'Interactive visual walkthrough of transformer inference. Excellent for understanding what happens at token level.', badges: ['free'], color: 'var(--track3)' },
+  { section: 'llm', name: 'vLLM — Efficient LLM Serving', url: 'https://arxiv.org/abs/2309.06180', desc: 'PagedAttention and continuous batching. This is what production inference looks like — know it for Anthropic/OpenAI infra rounds.', badges: ['free','paper','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'SHAP Documentation', url: 'https://shap.readthedocs.io/en/latest/', desc: 'Explainability toolkit. xAI asks about SHAP/LIME — understand Shapley values and feature attribution.', badges: ['free'], color: 'var(--track3)' },
+  { section: 'llm', name: 'LIME Paper', url: 'https://arxiv.org/abs/1602.04938', desc: '"Why Should I Trust You?" — local interpretable model-agnostic explanations. Know the difference from SHAP.', badges: ['free','paper'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Lilian Weng\'s Blog (lilianweng.github.io)', url: 'https://lilianweng.github.io/', desc: 'World-class technical posts on RLHF, LLM agents, RAG, and alignment. Treat each post as a mini-paper.', badges: ['free','must'], color: 'var(--track3)' },
+  { section: 'llm', name: 'Chip Huyen — Designing ML Systems', url: 'https://www.oreilly.com/library/view/designing-machine-learning/9781098107956/', desc: 'Production ML systems: training pipelines, deployment, monitoring, data engineering. Great for system design rounds.', badges: ['paid','book'], color: 'var(--track3)' },
+  { section: 'llm', name: 'The Illustrated Transformer', url: 'https://jalammar.github.io/illustrated-transformer/', desc: 'Jay Alammar\'s visual guide. Go-to reference for explaining attention to an interviewer with diagrams.', badges: ['free'], color: 'var(--track3)' },
+
+  // Mock Interviews & Practice
+  { section: 'mock', name: 'interviewing.io', url: 'https://interviewing.io/', desc: 'Anonymous mock interviews with engineers from Google, Meta, Stripe. Real interview pressure, detailed feedback.', badges: ['paid','must'], color: '#22d3ee' },
+  { section: 'mock', name: 'HelloInterview — System Design', url: 'https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction', desc: 'Free system design curriculum + paid mock sessions. Good AI-system design content.', badges: ['free'], color: '#22d3ee' },
+  { section: 'mock', name: 'Pramp', url: 'https://www.pramp.com/', desc: 'Peer-to-peer mock interviews. Free and good for coding practice — you interview others too.', badges: ['free'], color: '#22d3ee' },
+  { section: 'mock', name: 'LeetCode Mock Assessment', url: 'https://leetcode.com/assessment/', desc: 'Timed mock tests mimicking HackerRank screens. Good for Scale AI / xAI style screening prep.', badges: ['free'], color: '#22d3ee' },
+  { section: 'mock', name: 'Exponent — PM/SWE Interview Prep', url: 'https://www.tryexponent.com/', desc: 'Video walkthroughs of system design interviews for big tech. Good supplemental content.', badges: ['paid'], color: '#22d3ee' },
+
+  // Company Intel
+  { section: 'company', name: 'Glassdoor — Anthropic Reviews', url: 'https://www.glassdoor.com/Reviews/Anthropic-Reviews-E8677010.htm', desc: 'Real interview reports and question banks from Anthropic candidates.', badges: ['free'], color: '#f472b6' },
+  { section: 'company', name: 'Glassdoor — OpenAI Reviews', url: 'https://www.glassdoor.com/Reviews/OpenAI-Reviews-E1876553.htm', desc: 'Interview questions and culture insights from OpenAI candidates.', badges: ['free'], color: '#f472b6' },
+  { section: 'company', name: 'Levels.fyi — AI Company Comp', url: 'https://www.levels.fyi/companies/?search=openai', desc: 'Compensation data for OpenAI, Anthropic, Scale, xAI. Know your market rate before negotiating.', badges: ['free'], color: '#f472b6' },
+  { section: 'company', name: 'interviewing.io — Company Guides', url: 'https://interviewing.io/topics#company', desc: 'Detailed interview process guides for each company based on aggregated candidate reports.', badges: ['free','must'], color: '#f472b6' },
+  { section: 'company', name: 'Blind — AI Companies Forum', url: 'https://www.teamblind.com/', desc: 'Anonymous insider discussion. Useful for current interview process status and compensation negotiation intel.', badges: ['free'], color: '#f472b6' },
+  { section: 'company', name: 'xAI Careers', url: 'https://x.ai/careers', desc: 'Official job postings. Read JD requirements carefully — xAI emphasizes first-principles and intensity explicitly.', badges: ['free'], color: '#f472b6' },
+  { section: 'company', name: 'Cursor / Anysphere Careers', url: 'https://www.cursor.com/careers', desc: 'Official Cursor job page. Understand their expectations (6-day weeks, real codebase interviews) before applying.', badges: ['free'], color: '#f472b6' },
+
+  // Tools & Portfolio
+  { section: 'tools', name: 'LangChain Docs', url: 'https://python.langchain.com/docs/', desc: 'Framework for LLM applications. Good for prototyping; understand what it abstracts for interview discussions.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'LlamaIndex Docs', url: 'https://docs.llamaindex.ai/', desc: 'RAG-focused LLM framework. More opinionated than LangChain for retrieval pipelines.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'pgvector GitHub', url: 'https://github.com/pgvector/pgvector', desc: 'Postgres vector extension you already use. Know the index types (IVF, HNSW) and when to use each.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'vLLM GitHub', url: 'https://github.com/vllm-project/vllm', desc: 'Production LLM serving engine. Use this for self-hosted inference in your portfolio project.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'Ollama', url: 'https://ollama.ai/', desc: 'Run local LLMs easily. Use for local model backend in your multi-provider gateway project.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'promptfoo — LLM Eval', url: 'https://promptfoo.dev/', desc: 'Open-source LLM evaluation framework. Use this to build your eval harness instead of from scratch.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'Weights & Biases', url: 'https://wandb.ai/', desc: 'Experiment tracking and LLM monitoring. Add W&B logging to your gateway for a polished portfolio demo.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'Cursor IDE', url: 'https://www.cursor.com/', desc: 'Use this every day before your Cursor interview. Know the prompting UX, context features, and shortcomings.', badges: ['paid','tool','must'], color: 'var(--track4)' },
+  { section: 'tools', name: 'FastAPI Docs', url: 'https://fastapi.tiangolo.com/', desc: 'Build your LLM gateway with FastAPI. Clean async support, automatic OpenAPI docs, easy auth middleware.', badges: ['free','tool'], color: 'var(--track4)' },
+  { section: 'tools', name: 'Open-source Repo Ideas (curated list)', url: 'https://github.com/EgoAlpha/prompt-in-context-learning', desc: 'Large curated list of prompt engineering and LLM infra repos. Good inspiration for open-source portfolio direction.', badges: ['free'], color: 'var(--track4)' },
+
+  // Behavioral & Soft
+  { section: 'behavioral', name: 'Anthropic Culture & Mission', url: 'https://www.anthropic.com/company', desc: 'Read this before any Anthropic interview. Understand their "responsible development" framing and safety-first positioning.', badges: ['free','must'], color: '#fb923c' },
+  { section: 'behavioral', name: 'OpenAI Mission & Charter', url: 'https://openai.com/charter', desc: 'Their stated AGI mission. Know the key commitments and tensions — interviewers probe this.', badges: ['free'], color: '#fb923c' },
+  { section: 'behavioral', name: 'AI Safety Fundamentals Course', url: 'https://course.aisafetyfundamentals.com/', desc: 'Free 8-week course on AI alignment and safety. Build the vocabulary needed for Anthropic values rounds.', badges: ['free','must'], color: '#fb923c' },
+  { section: 'behavioral', name: '80,000 Hours — AI Risk Overview', url: 'https://80000hours.org/problem-profiles/artificial-intelligence/', desc: 'Well-structured overview of AI risk arguments. Good for building your own nuanced view of AI dangers.', badges: ['free'], color: '#fb923c' },
+  { section: 'behavioral', name: 'STAR Method Guide', url: 'https://www.themuse.com/advice/star-interview-method', desc: 'Situation-Task-Action-Result framework. Structure all your behavioral answers this way — every company expects it.', badges: ['free'], color: '#fb923c' },
+  { section: 'behavioral', name: 'Levels.fyi Salary Negotiation', url: 'https://www.levels.fyi/blog/salary-negotiation.html', desc: 'Detailed negotiation playbook. These companies pay well — don\'t leave comp on the table.', badges: ['free'], color: '#fb923c' },
+];
+
+const sectionMeta = {
+  dsa: { icon: '⚡', label: 'DS&A & Coding', desc: '9 resources', color: 'rgba(0,255,135,0.12)' },
+  design: { icon: '🏗', label: 'System Design', desc: '11 resources', color: 'rgba(59,130,246,0.12)' },
+  llm: { icon: '🧠', label: 'LLM / ML Fundamentals', desc: '17 resources', color: 'rgba(168,85,247,0.12)' },
+  mock: { icon: '🎯', label: 'Mock Interviews & Practice', desc: '5 resources', color: 'rgba(34,211,238,0.12)' },
+  company: { icon: '🏢', label: 'Company Intel', desc: '7 resources', color: 'rgba(244,114,182,0.12)' },
+  tools: { icon: '🛠', label: 'Tools & Portfolio', desc: '10 resources', color: 'rgba(245,158,11,0.12)' },
+  behavioral: { icon: '💬', label: 'Behavioral & Mission', desc: '6 resources', color: 'rgba(251,146,60,0.12)' },
+};
+
+const badgeHTML = {
+  free: '<span class="res-badge badge-free">FREE</span>',
+  paid: '<span class="res-badge badge-paid">PAID</span>',
+  paper: '<span class="res-badge badge-paper">PAPER</span>',
+  book: '<span class="res-badge badge-book">BOOK</span>',
+  must: '<span class="res-badge badge-must">MUST READ</span>',
+  tool: '<span class="res-badge badge-tool">TOOL</span>',
+};
+
+function renderResources(filter = 'all') {
+  const sections = filter === 'all'
+    ? Object.keys(sectionMeta)
+    : [filter];
+
+  let html = '';
+  sections.forEach(sec => {
+    const items = allResources.filter(r => r.section === sec);
+    if (!items.length) return;
+    const meta = sectionMeta[sec];
+    html += `
+      <div class="res-section" data-section="${sec}">
+        <div class="res-section-header">
+          <div class="res-section-icon" style="background:${meta.color}">${meta.icon}</div>
+          <div class="res-section-title">${meta.label}</div>
+          <div class="res-section-desc">${items.length} resources</div>
+        </div>
+        <div class="res-grid">`;
+    items.forEach(r => {
+      const bdgs = (r.badges || []).map(b => badgeHTML[b] || '').join('');
+      html += `
+          <a class="res-card" href="${r.url}" target="_blank" rel="noopener" style="--res-color:${r.color}">
+            <div class="res-card-top">
+              <div class="res-name">${r.name}</div>
+              <div class="res-arrow">↗</div>
+            </div>
+            <div class="res-desc">${r.desc}</div>
+            <div class="res-badges">${bdgs}</div>
+          </a>`;
+    });
+    html += `</div></div>`;
+  });
+  document.getElementById('resourcesContent').innerHTML = html;
+}
+
+function filterRes(sec) {
+  document.querySelectorAll('.res-filter').forEach(b => b.classList.toggle('active', b.dataset.sec === sec));
+  renderResources(sec);
+}
+
+// ---- SYSTEM DESIGN 14-DAY DATA ----
+const sdDays = [
+  // Week 1
+  {
+    week: 1, day: 1,
+    problem: 'Ticketmaster / Booking System',
+    companies: ['Meta', 'Amazon'],
+    crux: 'Managing race conditions and database locking — how do two people not buy the same seat simultaneously?',
+    concepts: ['Optimistic Locking', 'DB Transactions', 'ACID', 'Idempotency'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster',
+  },
+  {
+    week: 1, day: 2,
+    problem: 'WhatsApp / Messenger',
+    companies: ['Meta', 'Amazon'],
+    crux: 'Real-time updates and "Presence" — how do you know if someone is online, and how do messages arrive instantly?',
+    concepts: ['WebSockets', 'Long Polling', 'Presence Heartbeat', 'Message Queues'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/whatsapp',
+  },
+  {
+    week: 1, day: 3,
+    problem: 'Facebook News Feed',
+    companies: ['Meta'],
+    crux: 'Fan-out patterns — push vs. pull models when a celebrity with 10M followers posts something.',
+    concepts: ['Fan-out on Write', 'Fan-out on Read', 'Hybrid Fan-out', 'Redis Sorted Sets'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-news-feed',
+  },
+  {
+    week: 1, day: 4,
+    problem: 'Uber / Ride-Sharing',
+    companies: ['Amazon', 'Meta'],
+    crux: 'Geospatial indexing — how do you efficiently find drivers within 2km of a rider at massive scale?',
+    concepts: ['Quadtrees', 'S2 Cells', 'Geohash', 'WebSockets'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/uber',
+  },
+  {
+    week: 1, day: 5,
+    problem: 'Instagram / Dropbox',
+    companies: ['Meta', 'Amazon'],
+    crux: 'Handling large blobs — S3, CDNs, and image/video processing pipelines at petabyte scale.',
+    concepts: ['Object Storage', 'CDN', 'Chunked Upload', 'Async Processing'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/dropbox',
+  },
+  {
+    week: 1, day: 6,
+    problem: 'Rate Limiter',
+    companies: ['Meta', 'Amazon', 'Scale AI'],
+    crux: 'Distributed state for rate limiting — Token Bucket vs Leaky Bucket across multiple servers.',
+    concepts: ['Token Bucket', 'Leaky Bucket', 'Sliding Window', 'Redis Atomic Ops'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/rate-limiter',
+  },
+  {
+    week: 1, day: 7,
+    problem: 'Ad Click Aggregator',
+    companies: ['Meta', 'Amazon'],
+    crux: 'Stream processing and exactly-once semantics — counting billions of clicks accurately without double-counting.',
+    concepts: ['Kafka', 'Flink', 'Exactly-once', 'Count-Min Sketch'],
+    color: 'var(--track2)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/ad-click-aggregator',
+  },
+  // Week 2
+  {
+    week: 2, day: 8,
+    problem: 'Google Docs / Real-time Collaboration',
+    companies: ['Google', 'Cursor'],
+    crux: 'Conflict resolution — what happens when two users edit the same line at the exact same millisecond?',
+    concepts: ['Operational Transformation', 'CRDTs', 'WebSockets', 'Diff & Merge'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/google-docs',
+  },
+  {
+    week: 2, day: 9,
+    problem: 'Distributed Cache',
+    companies: ['Google', 'OpenAI'],
+    crux: 'Consistent hashing and eviction policies — how do you distribute keys evenly and handle node failures without a cache stampede?',
+    concepts: ['Consistent Hashing', 'LRU', 'LFU', 'Virtual Nodes'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-cache',
+  },
+  {
+    week: 2, day: 10,
+    problem: 'Web Crawler',
+    companies: ['Google', 'Scale AI'],
+    crux: 'Distributed coordination and URL frontier management — your own experience here is a direct advantage.',
+    concepts: ['URL Frontier', 'Zookeeper', 'Etcd', 'Bloom Filters', 'Deduplication'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/web-crawler',
+  },
+  {
+    week: 2, day: 11,
+    problem: 'YouTube Top-K / Trending',
+    companies: ['Google', 'Amazon'],
+    crux: 'Approximate counting and MapReduce — how do you find the top 10 trending videos globally without counting every view exactly?',
+    concepts: ['Count-Min Sketch', 'Top-K Heap', 'MapReduce', 'Lambda Architecture'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/top-k',
+  },
+  {
+    week: 2, day: 12,
+    problem: 'GitHub Actions / Job Scheduler',
+    companies: ['OpenAI', 'Cursor'],
+    crux: 'Distributed task execution and worker heartbeat management — preventing duplicate job runs while handling worker crashes.',
+    concepts: ['Heartbeat', 'Leader Election', 'Task Queue', 'At-least-once Delivery'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/job-scheduler',
+  },
+  {
+    week: 2, day: 13,
+    problem: 'ML System Design: Recommendation / Search Ranking',
+    companies: ['OpenAI', 'Scale AI', 'Google'],
+    crux: 'Feature stores, model serving, and vector databases — the full ML serving pipeline from features to ranked results.',
+    concepts: ['Feature Store', 'Two-Tower Model', 'Vector DB', 'A/B Testing', 'Embedding Cache'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/ml-system-design',
+  },
+  {
+    week: 2, day: 14,
+    problem: 'Token Streaming & Agent Orchestration',
+    companies: ['OpenAI', 'Anthropic', 'Cursor'],
+    crux: 'Maintaining state across long-running LLM requests and billing/token limits — the exact infra that Anthropic and OpenAI run.',
+    concepts: ['SSE / Streaming', 'Credit Tracking', 'Webhook Callbacks', 'Backpressure', 'Idempotent Billing'],
+    color: 'var(--track3)',
+    url: 'https://www.hellointerview.com/learn/system-design/problem-breakdowns/llm-inference',
+  },
+];
+
+function renderSysDesign() {
+  const w1 = document.getElementById('week1cards');
+  const w2 = document.getElementById('week2cards');
+  if (!w1 || !w2) return;
+
+  [w1, w2].forEach(el => el.innerHTML = '');
+
+  sdDays.forEach(d => {
+    const tags = d.companies.map(c => `<span class="sd-co-tag">${c}</span>`).join('');
+    const concepts = d.concepts.map(c => `<span class="sd-concept">${c}</span>`).join('');
+    const card = `
+      <a class="sd-day-card" href="${d.url}" target="_blank" rel="noopener" style="--card-color:${d.color};text-decoration:none;display:block;cursor:pointer;">
+        <div class="sd-day-header">
+          <div class="sd-day-num">DAY ${d.day}</div>
+          <div class="sd-day-problem">${d.problem}</div>
+          <div class="sd-company-tags">
+            ${tags}
+            <span style="margin-left:4px;font-size:11px;color:var(--muted)">↗</span>
+          </div>
+        </div>
+        <div class="sd-day-body">
+          <div class="sd-crux-label">// THE CRUX</div>
+          <div class="sd-crux">${d.crux}</div>
+          <div class="sd-concept-pills">${concepts}</div>
+        </div>
+      </a>`;
+    (d.week === 1 ? w1 : w2).insertAdjacentHTML('beforeend', card);
+  });
+}
+
+// Init resources
+renderResources('all');
+renderSysDesign();
+</script>
+
+</body>
+</html>
+
